@@ -15,7 +15,6 @@ def context_resolver(task, history):
 
     print("\n🧠 Context Resolver working...\n")
 
-    # Keep only the last 4 conversation messages
     recent_history = history[-4:] if history else []
 
     conversation = ""
@@ -24,7 +23,6 @@ def context_resolver(task, history):
         conversation += f"""
 {msg['role']}:
 {str(msg['content'])[:1000]}
-
 """
 
     response = client.chat.completions.create(
@@ -32,36 +30,18 @@ def context_resolver(task, history):
         model="openai/gpt-oss-120b",
 
         messages=[
-
             {
                 "role": "system",
                 "content": """
 You are a Context Resolver AI.
 
-Your job:
 Convert user follow-up questions into complete research requests.
 
 Use previous conversation history.
 
 Examples:
-
-History:
-User: Research TCS
-
-New question:
-Compare it with Infosys
-
-Output:
-Compare TCS with Infosys
-
-History:
-User: Research Tesla
-
-New question:
-What about revenue?
-
-Output:
-Tesla revenue analysis
+Research TCS + Compare it with Infosys = Compare TCS with Infosys.
+Research Tesla + What about revenue? = Tesla revenue analysis.
 
 Rules:
 - Return only the rewritten task.
@@ -69,24 +49,28 @@ Rules:
 - No markdown.
 """
             },
-
             {
                 "role": "user",
                 "content": f"""
 Conversation History:
-
 {conversation}
 
 Current User Request:
-
 {task}
 """
             }
-
         ],
 
         temperature=0,
-        max_completion_tokens=300
+        max_completion_tokens=1024,
+        reasoning_effort="low",
+        include_reasoning=False
     )
 
-    return response.choices[0].message.content.strip()
+    result = response.choices[0].message.content
+
+    if not result or not result.strip():
+        print("Context Resolver returned empty output. Using original task.")
+        return task
+
+    return result.strip()
