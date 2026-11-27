@@ -20,57 +20,79 @@ def context_resolver(task, history):
     conversation = ""
 
     for msg in recent_history:
-        conversation += f"""
-{msg['role']}:
-{str(msg['content'])[:1000]}
-"""
+        conversation += (
+            f"\n{msg['role']}:\n"
+            f"{str(msg['content'])[:1000]}\n"
+        )
 
-    response = client.chat.completions.create(
-
-        model="openai/gpt-oss-120b",
-
-        messages=[
-            {
-                "role": "system",
-                "content": """
+    try:
+        response = client.chat.completions.create(
+            model="openai/gpt-oss-120b",
+            messages=[
+                {
+                    "role": "system",
+                    "content": """
 You are a Context Resolver AI.
 
-Convert user follow-up questions into complete research requests.
-
-Use previous conversation history.
+Your job is to convert user follow-up questions
+into complete research requests.
 
 Examples:
-Research TCS + Compare it with Infosys = Compare TCS with Infosys.
-Research Tesla + What about revenue? = Tesla revenue analysis.
+
+History:
+User: Research TCS
+
+New question:
+Compare it with Infosys
+
+Output:
+Compare TCS with Infosys
+
+History:
+User: Research Tesla
+
+New question:
+What about revenue?
+
+Output:
+Tesla revenue analysis
 
 Rules:
 - Return only the rewritten task.
 - No explanation.
 - No markdown.
 """
-            },
-            {
-                "role": "user",
-                "content": f"""
+                },
+                {
+                    "role": "user",
+                    "content": f"""
 Conversation History:
 {conversation}
 
 Current User Request:
 {task}
 """
-            }
-        ],
+                }
+            ],
+            temperature=0,
+            max_completion_tokens=1024,
+            reasoning_effort="low",
+            include_reasoning=False
+        )
 
-        temperature=0,
-        max_completion_tokens=1024,
-        reasoning_effort="low",
-        include_reasoning=False
-    )
+        message = response.choices[0].message
 
-    result = response.choices[0].message.content
+        print("DEBUG CONTENT:", repr(message.content))
 
-    if not result or not result.strip():
-        print("Context Resolver returned empty output. Using original task.")
+        result = message.content
+
+        if not result or not result.strip():
+            print("Empty response. Using original task.")
+            return task
+
+        return result.strip()
+
+    except Exception as e:
+        print("Context Resolver Error:", str(e))
+        print("Using original task as fallback.")
         return task
-
-    return result.strip()
